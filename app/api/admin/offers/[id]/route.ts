@@ -19,8 +19,13 @@ export async function GET(req: Request, { params }: Ctx) {
   const ids = (cars ?? []).map((c) => c.id);
   const counts = new Map<string, number>();
   if (ids.length) {
-    const { data: photos } = await sb.from("b2b_photos").select("car_id").in("car_id", ids);
-    for (const p of photos ?? []) counts.set(p.car_id, (counts.get(p.car_id) ?? 0) + 1);
+    // Supabase geeft max. 1000 rijen per opvraag: daarom in delen ophalen.
+    for (let from = 0; ; from += 1000) {
+      const { data: photos, error } = await sb.from("b2b_photos").select("car_id").in("car_id", ids).order("id").range(from, from + 999);
+      if (error) return Response.json({ error: error.message }, { status: 500, headers: NO_STORE });
+      for (const p of photos ?? []) counts.set(p.car_id, (counts.get(p.car_id) ?? 0) + 1);
+      if (!photos || photos.length < 1000) break;
+    }
   }
   return Response.json(
     { offer, cars: (cars ?? []).map((c) => ({ ...c, photo_count: counts.get(c.id) ?? 0 })) },

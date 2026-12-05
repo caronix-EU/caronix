@@ -15,9 +15,15 @@ export async function deleteOfferPhotos(offerId: string) {
   if (error) throw new Error(error.message);
   const ids = (cars ?? []).map((c) => c.id as string);
   if (ids.length === 0) return 0;
-  const { data: photos, error: e2 } = await sb.from("b2b_photos").select("storage_path").in("car_id", ids);
-  if (e2) throw new Error(e2.message);
-  const paths = (photos ?? []).map((p) => p.storage_path as string);
+  // Supabase geeft max. 1000 rijen per opvraag: daarom in delen ophalen.
+  const paths: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: photos, error: e2 } = await sb
+      .from("b2b_photos").select("storage_path").in("car_id", ids).order("id").range(from, from + 999);
+    if (e2) throw new Error(e2.message);
+    paths.push(...(photos ?? []).map((p) => p.storage_path as string));
+    if (!photos || photos.length < 1000) break;
+  }
   await removePaths(paths);
   const { error: e3 } = await sb.from("b2b_photos").delete().in("car_id", ids);
   if (e3) throw new Error(e3.message);
