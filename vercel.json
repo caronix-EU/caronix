@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/pdf.py": {
+      "maxDuration": 120,
+      "includeFiles": "api/assets/**"
+    }
+  }
+}

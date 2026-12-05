@@ -14,7 +14,6 @@ export default function LoginPage() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    alert("Knop werkt! Functie wordt aangeroepen.");
     setLoading(true);
     setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -22,7 +21,8 @@ export default function LoginPage() {
     if (error) {
       setError("Inloggen mislukt. Controleer je gegevens.");
     } else {
-      router.push("/dashboard");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     }
   }
 
