@@ -78,7 +78,7 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
         className="md:w-1/2 flex flex-col border-t md:border-t-0 md:border-l"
         style={{ backgroundColor: "#0E1013", borderColor: "#1E2126" }}
       >
-        <div className="flex flex-wrap justify-end items-center gap-3 p-6 md:p-8">
+        <div className="flex flex-wrap justify-end items-center gap-2 p-6">
           <Link
             href="/voorraad"
             className="text-xs px-3 py-1.5 rounded-full border transition-colors"
@@ -123,6 +123,7 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
             {t.loginBtn}
           </button>
 
+          <div className="flex items-center gap-2 shrink-0">
           <div className="flex rounded-full border overflow-hidden text-xs" style={{ borderColor: "#2A2E34" }}>
             {(["NL", "EN"] as const).map((l) => (
               <button
@@ -144,10 +145,11 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
             className="w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors"
             style={{ backgroundColor: "#1C2128", color: "#8FA0B8" }}
             aria-label="Beheer"
-            title="Beheer"
+            title="Beheer (alleen medewerkers)"
           >
             MK
           </Link>
+          </div>
         </div>
 
         <div className="flex-1 flex items-center justify-center px-8 md:px-16">
