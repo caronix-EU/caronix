@@ -91,9 +91,11 @@ function LoginForm() {
 
           <div className="mt-6 p-4 rounded-md border text-sm" style={{ borderColor: "#1E2126", color: "#8A929C" }}>
             <span style={{ color: "#F2F3F4" }}>Bent u klant of autobedrijf?</span>{" "}
-            Dit is niet de inlog voor klanten. Ga naar de{" "}
-            <Link href="/" className="underline" style={{ color: "#7FA8D9" }}>homepage</Link>{" "}
-            en kies bovenaan <span style={{ color: "#F2F3F4" }}>Login</span>.
+            Hier is geen inlog nodig: bekijk ons aanbod op de{" "}
+            <Link href="/voorraad" className="underline" style={{ color: "#7FA8D9" }}>voorraadpagina</Link>{" "}
+            of neem{" "}
+            <Link href="/contact" className="underline" style={{ color: "#7FA8D9" }}>contact</Link>{" "}
+            met ons op.
           </div>
         </div>
       </div>
