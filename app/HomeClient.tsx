@@ -138,6 +138,16 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
               </button>
             ))}
           </div>
+
+          <Link
+            href="/admin"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-xs transition-colors"
+            style={{ backgroundColor: "#1C2128", color: "#8FA0B8" }}
+            aria-label="Beheer"
+            title="Beheer"
+          >
+            MK
+          </Link>
         </div>
 
         <div className="flex-1 flex items-center justify-center px-8 md:px-16">
