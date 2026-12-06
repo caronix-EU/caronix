@@ -55,6 +55,7 @@ export default function AdminPage() {
     supabase.auth.getSession().then(async ({ data }) => {
       setSignedIn(!!data.session);
       setReady(true);
+      if (!data.session) router.replace("/login?next=/admin");
       if (data.session) {
         try { await loadOffers(); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Laden mislukt." }); }
       }
