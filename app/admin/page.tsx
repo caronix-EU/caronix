@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { maakSlug } from "@/lib/voertuigSlug";
 
 type Offer = { id: string; code: string; title: string | null; offer_date: string | null; source_file: string | null; created_at: string; cars: number; photos_done: number };
-type Car = { id: string; nr: number; merk: string; model: string; variant: string | null; km: number | null; price: number | null; vin: string | null; photos_status: string; photos_error: string | null; photo_count: number; dropbox_url: string | null };
+type Car = { id: string; nr: number; merk: string; model: string; variant: string | null; km: number | null; price: number | null; vin: string | null; photos_status: string; photos_error: string | null; photo_count: number; dropbox_url: string | null; vehicle_id: number | null };
+type Vehicle = { id: number; voertuignummer: number; brand: string | null; model: string | null; uitvoering: string | null; price: number | null; km: number | null; fuel: string | null; registration: string | null; photo_urls: string[] | null };
 
 const C = { bg: "#08090B", card: "#0E1013", line: "#1E2126", text: "#F2F3F4", mute: "#8A929C", body: "#B7BEC7", accent: "#4C8DF6", bad: "#E5484D", good: "#30A46C" };
 
@@ -26,6 +28,8 @@ export default function AdminPage() {
   const [progress, setProgress] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pdf, setPdf] = useState<{ url: string; filename: string; pages: number; missing: number[] } | null>(null);
+  const [tab, setTab] = useState<"voorraad" | "b2b">("voorraad");
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => {
@@ -44,6 +48,15 @@ export default function AdminPage() {
     setOffers(await api("/api/admin/offers"));
   }, [api]);
 
+  const loadVehicles = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("vehicles")
+      .select("id, voertuignummer, brand, model, uitvoering, price, km, fuel, registration, photo_urls")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    setVehicles((data ?? []) as Vehicle[]);
+  }, []);
+
   const openOffer = useCallback(async (id: string) => {
     const d = await api(`/api/admin/offers/${id}`);
     const o = offers.find((x) => x.id === id);
@@ -57,7 +70,7 @@ export default function AdminPage() {
       setReady(true);
       if (!data.session) router.replace("/login?next=/admin");
       if (data.session) {
-        try { await loadOffers(); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Laden mislukt." }); }
+        try { await Promise.all([loadOffers(), loadVehicles()]); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Laden mislukt." }); }
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,6 +130,28 @@ export default function AdminPage() {
     });
   };
 
+  const adopt = (offer: Offer, car: Car) => {
+    if (!window.confirm(`${car.merk} ${car.model} overnemen in je eigen voorraad?\n\nDe auto staat daarna direct op de openbare voorraadpagina. Controleer meteen prijs, BPM en omschrijving via Wijzigen.`)) return;
+    run("Overnemen…", async () => {
+      const r = await api(`/api/admin/cars/${car.id}/adopt`, { method: "POST" });
+      await Promise.all([loadVehicles(), openOffer(offer.id)]);
+      setMsg({ ok: true, text: `${car.merk} ${car.model} overgenomen met ${r.photos} foto's. Open Wijzigen om prijs en BPM te controleren.` });
+    });
+  };
+
+  const delVehicle = (v: Vehicle) => {
+    if (!window.confirm(`${v.brand} ${v.model} definitief verwijderen uit je voorraad? Dit kan niet ongedaan worden gemaakt.`)) return;
+    run("Verwijderen…", async () => {
+      const { data: removed, error } = await supabase.from("vehicles").delete().eq("id", v.id).select("id");
+      if (error) throw new Error(error.message);
+      if (!removed || removed.length === 0) throw new Error("Verwijderen niet toegestaan of de auto bestaat al niet meer.");
+      const files = (v.photo_urls ?? []).map((u) => decodeURIComponent(u.split("/vehicle-photos/")[1] ?? "")).filter(Boolean);
+      if (files.length) await supabase.storage.from("vehicle-photos").remove(files);
+      await loadVehicles();
+      setMsg({ ok: true, text: `${v.brand} ${v.model} verwijderd.` });
+    });
+  };
+
   const copyLink = async (offer: Offer, car: Car) => {
     await navigator.clipboard.writeText(`${window.location.origin}/aanbod/${offer.code}/${car.nr}`);
     setMsg({ ok: true, text: `Galerijlink van nr. ${car.nr} gekopieerd.` });
@@ -144,6 +179,53 @@ export default function AdminPage() {
         {msg && <div className="mb-4 p-3 rounded" style={{ border: `1px solid ${msg.ok ? C.good : C.bad}`, color: msg.ok ? C.good : C.bad }}>{msg.text}</div>}
         {busy && <div className="mb-4 p-3 rounded" style={{ border: `1px solid ${C.line}`, color: C.text }}>{busy} {progress}</div>}
 
+        <div className="flex gap-2 mb-6">
+          {([["voorraad", `Eigen voorraad (${vehicles.length})`], ["b2b", "B2B-aanbod Denemarken"]] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} style={{ ...btn(tab === k), padding: "8px 16px" }}>{label}</button>
+          ))}
+        </div>
+
+        {tab === "voorraad" && (
+          <section className="mb-8">
+            <div className="flex items-center justify-between mb-3">
+              <h2 style={{ color: C.text, fontWeight: 600 }}>Eigen voorraad</h2>
+              <Link href="/dashboard/nieuw" style={{ ...btn(true), display: "inline-block" }}>+ Voertuig toevoegen</Link>
+            </div>
+            {vehicles.length === 0 ? <p style={{ color: C.mute }}>Nog geen voertuigen in de voorraad.</p> : (
+              <div style={{ overflowX: "auto" }}>
+                <table className="w-full text-left">
+                  <thead style={{ color: C.mute }}>
+                    <tr><th className="py-2 pr-3" /><th className="pr-3">Auto</th><th className="pr-3">1e reg.</th><th className="pr-3">Km</th><th className="pr-3">Prijs</th><th className="pr-3">Foto&apos;s</th><th /></tr>
+                  </thead>
+                  <tbody>
+                    {vehicles.map((v) => (
+                      <tr key={v.id} className="border-t" style={{ borderColor: C.line }}>
+                        <td className="py-2 pr-3">
+                          {v.photo_urls?.[0] && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={v.photo_urls[0]} alt="" width={72} height={48} loading="lazy" style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 4 }} />
+                          )}
+                        </td>
+                        <td className="pr-3"><span style={{ color: C.text }}>{v.brand} {v.model}</span><br /><span style={{ color: C.mute }}>{v.uitvoering} · nr. {v.voertuignummer}</span></td>
+                        <td className="pr-3">{v.registration ? v.registration.slice(0, 7).split("-").reverse().join("-") : "-"}</td>
+                        <td className="pr-3">{v.km?.toLocaleString("nl-NL") ?? "-"}</td>
+                        <td className="pr-3">{v.price != null ? `€${Number(v.price).toLocaleString("nl-NL")}` : "-"}</td>
+                        <td className="pr-3">{v.photo_urls?.length ?? 0}</td>
+                        <td className="text-right whitespace-nowrap">
+                          <Link href={`/voorraad/${maakSlug(v.brand ?? "", v.model ?? "", v.voertuignummer)}`} target="_blank" style={{ ...btn(), display: "inline-block" }}>Bekijk</Link>{" "}
+                          <Link href={`/dashboard/bewerken/${v.id}`} style={{ ...btn(), display: "inline-block" }}>Wijzigen</Link>{" "}
+                          <button style={btn(false, true)} disabled={!!busy} onClick={() => delVehicle(v)}>Verwijderen</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "b2b" && (<>
         <section className="mb-8 p-4 rounded" style={{ background: C.card, border: `1px solid ${C.line}` }}>
           <h2 style={{ color: C.text, fontWeight: 600 }} className="mb-2">Nieuw aanbod inlezen</h2>
           <p className="mb-3" style={{ color: C.mute }}>Kies het Excel-bestand van de leverancier (.xlsx). Prijzen uit de kolom MARGE worden als klantprijs gebruikt.</p>
@@ -204,6 +286,11 @@ export default function AdminPage() {
                       <td className="text-right whitespace-nowrap">
                         <button style={btn()} disabled={!!busy} onClick={() => fetchPhotos([c], current.offer.id)}>{c.photos_status === "done" ? "Opnieuw" : "Ophalen"}</button>{" "}
                         <button style={btn()} disabled={c.photo_count === 0} onClick={() => copyLink(current.offer, c)}>Link</button>{" "}
+                        {c.vehicle_id ? (
+                          <Link href={`/dashboard/bewerken/${c.vehicle_id}`} style={{ ...btn(), display: "inline-block", color: C.good, borderColor: C.good }}>In voorraad</Link>
+                        ) : (
+                          <button style={btn()} disabled={!!busy || c.photo_count === 0} title={c.photo_count === 0 ? "Haal eerst de foto's op" : "Overnemen in eigen voorraad"} onClick={() => adopt(current.offer, c)}>Overnemen</button>
+                        )}{" "}
                         {c.photo_count > 0 && <a href={`/aanbod/${current.offer.code}/${c.nr}`} target="_blank" rel="noopener noreferrer" style={{ ...btn(), display: "inline-block" }}>Bekijk</a>}
                       </td>
                     </tr>
@@ -213,6 +300,7 @@ export default function AdminPage() {
             </div>
           </section>
         )}
+        </>)}
       </div>
     </div>
   );
