@@ -5,7 +5,8 @@ import { maakSlug } from "../lib/voertuigSlug";
 const BASE_URL = "https://www.caronix.nl";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { data: vehicles } = await supabase.from("vehicles").select("brand, model, voertuignummer, created_at");
+  const { data: vehicles } = await supabase.from("vehicles").select("brand, model, voertuignummer, created_at")
+    .eq("status", "beschikbaar");
 
   const vehiclePages: MetadataRoute.Sitemap = (vehicles ?? []).map((v) => ({
     url: `${BASE_URL}/voorraad/${maakSlug(v.brand, v.model, v.voertuignummer)}`,

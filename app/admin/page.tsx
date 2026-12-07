@@ -8,7 +8,7 @@ import { maakSlug } from "@/lib/voertuigSlug";
 
 type Offer = { id: string; code: string; title: string | null; offer_date: string | null; source_file: string | null; created_at: string; cars: number; photos_done: number };
 type Car = { id: string; nr: number; merk: string; model: string; variant: string | null; km: number | null; price: number | null; vin: string | null; photos_status: string; photos_error: string | null; photo_count: number; dropbox_url: string | null; vehicle_id: number | null };
-type Vehicle = { id: number; voertuignummer: number; brand: string | null; model: string | null; uitvoering: string | null; price: number | null; km: number | null; fuel: string | null; registration: string | null; photo_urls: string[] | null };
+type Vehicle = { id: number; voertuignummer: number; brand: string | null; model: string | null; uitvoering: string | null; price: number | null; km: number | null; fuel: string | null; registration: string | null; photo_urls: string[] | null; status: string; verkocht_op: string | null };
 
 const C = { bg: "#08090B", card: "#0E1013", line: "#1E2126", text: "#F2F3F4", mute: "#8A929C", body: "#B7BEC7", accent: "#4C8DF6", bad: "#E5484D", good: "#30A46C" };
 
@@ -51,7 +51,8 @@ export default function AdminPage() {
   const loadVehicles = useCallback(async () => {
     const { data, error } = await supabase
       .from("vehicles")
-      .select("id, voertuignummer, brand, model, uitvoering, price, km, fuel, registration, photo_urls")
+      .select("id, voertuignummer, brand, model, uitvoering, price, km, fuel, registration, photo_urls, status, verkocht_op")
+      .order("status", { ascending: true })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     setVehicles((data ?? []) as Vehicle[]);
@@ -139,8 +140,26 @@ export default function AdminPage() {
     });
   };
 
+  const setSold = (v: Vehicle, sold: boolean) => {
+    const vraag = sold
+      ? `${v.brand} ${v.model} als verkocht markeren?\n\nDe auto verdwijnt uit de voorraadlijst en de sitemap. De pagina blijft nog 60 dagen bereikbaar met de melding "verkocht" en geeft daarna vanzelf een 404.`
+      : `${v.brand} ${v.model} weer beschikbaar maken?`;
+    if (!window.confirm(vraag)) return;
+    run("Bijwerken…", async () => {
+      const { data: updated, error } = await supabase
+        .from("vehicles")
+        .update({ status: sold ? "verkocht" : "beschikbaar", verkocht_op: sold ? new Date().toISOString() : null })
+        .eq("id", v.id)
+        .select("id");
+      if (error) throw new Error(error.message);
+      if (!updated || updated.length === 0) throw new Error("Wijzigen niet toegestaan.");
+      await loadVehicles();
+      setMsg({ ok: true, text: `${v.brand} ${v.model} is nu ${sold ? "verkocht" : "weer beschikbaar"}.` });
+    });
+  };
+
   const delVehicle = (v: Vehicle) => {
-    if (!window.confirm(`${v.brand} ${v.model} definitief verwijderen uit je voorraad? Dit kan niet ongedaan worden gemaakt.`)) return;
+    if (!window.confirm(`${v.brand} ${v.model} definitief verwijderen?\n\nGebruik dit alleen voor foutieve invoer of een testauto. Is de auto verkocht, kies dan liever "Verkocht", dan blijft het nummer bewaard en vangt Google bezoekers netjes op. Dit kan niet ongedaan worden gemaakt.`)) return;
     run("Verwijderen…", async () => {
       const { data: removed, error } = await supabase.from("vehicles").delete().eq("id", v.id).select("id");
       if (error) throw new Error(error.message);
@@ -180,7 +199,7 @@ export default function AdminPage() {
         {busy && <div className="mb-4 p-3 rounded" style={{ border: `1px solid ${C.line}`, color: C.text }}>{busy} {progress}</div>}
 
         <div className="flex gap-2 mb-6">
-          {([["voorraad", `Eigen voorraad (${vehicles.length})`], ["b2b", "B2B-aanbod Denemarken"]] as const).map(([k, label]) => (
+          {([["voorraad", `Eigen voorraad (${vehicles.filter((v) => v.status !== "verkocht").length})`], ["b2b", "B2B-aanbod Denemarken"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)} style={{ ...btn(tab === k), padding: "8px 16px" }}>{label}</button>
           ))}
         </div>
@@ -199,14 +218,14 @@ export default function AdminPage() {
                   </thead>
                   <tbody>
                     {vehicles.map((v) => (
-                      <tr key={v.id} className="border-t" style={{ borderColor: C.line }}>
+                      <tr key={v.id} className="border-t" style={{ borderColor: C.line, opacity: v.status === "verkocht" ? 0.6 : 1 }}>
                         <td className="py-2 pr-3">
                           {v.photo_urls?.[0] && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={v.photo_urls[0]} alt="" width={72} height={48} loading="lazy" style={{ width: 72, height: 48, objectFit: "cover", borderRadius: 4 }} />
                           )}
                         </td>
-                        <td className="pr-3"><span style={{ color: C.text }}>{v.brand} {v.model}</span><br /><span style={{ color: C.mute }}>{v.uitvoering} · nr. {v.voertuignummer}</span></td>
+                        <td className="pr-3"><span style={{ color: C.text }}>{v.brand} {v.model}</span><br /><span style={{ color: C.mute }}>{v.uitvoering} · nr. {v.voertuignummer}</span>{v.status === "verkocht" && <><br /><span style={{ color: C.bad }}>Verkocht{v.verkocht_op ? ` op ${new Date(v.verkocht_op).toLocaleDateString("nl-NL")}` : ""}</span></>}</td>
                         <td className="pr-3">{v.registration ? v.registration.slice(0, 7).split("-").reverse().join("-") : "-"}</td>
                         <td className="pr-3">{v.km?.toLocaleString("nl-NL") ?? "-"}</td>
                         <td className="pr-3">{v.price != null ? `€${Number(v.price).toLocaleString("nl-NL")}` : "-"}</td>
@@ -214,6 +233,7 @@ export default function AdminPage() {
                         <td className="text-right whitespace-nowrap">
                           <Link href={`/voorraad/${maakSlug(v.brand ?? "", v.model ?? "", v.voertuignummer)}`} target="_blank" style={{ ...btn(), display: "inline-block" }}>Bekijk</Link>{" "}
                           <Link href={`/dashboard/bewerken/${v.id}`} style={{ ...btn(), display: "inline-block" }}>Wijzigen</Link>{" "}
+                          <button style={btn()} disabled={!!busy} onClick={() => setSold(v, v.status !== "verkocht")}>{v.status === "verkocht" ? "Terugzetten" : "Verkocht"}</button>{" "}
                           <button style={btn(false, true)} disabled={!!busy} onClick={() => delVehicle(v)}>Verwijderen</button>
                         </td>
                       </tr>

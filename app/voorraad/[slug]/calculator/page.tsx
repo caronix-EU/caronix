@@ -18,7 +18,7 @@ const vindAuto = cache(async (slug: string) => {
   const { data } = await supabase
     .from("vehicles")
     .select(
-      "id, voertuignummer, brand, model, uitvoering, price, km, fuel, registration, photo_urls, calc_provisie_pct, calc_transport, calc_kenteken, calc_overig, calc_verkoopprijs, bpm_indicatie, bpm_peildatum, btw_type, country"
+      "id, voertuignummer, brand, model, uitvoering, price, km, fuel, registration, photo_urls, status, verkocht_op, calc_provisie_pct, calc_transport, calc_kenteken, calc_overig, calc_verkoopprijs, bpm_indicatie, bpm_peildatum, btw_type, country"
     )
     .eq("voertuignummer", nummer)
     .maybeSingle();
@@ -63,7 +63,7 @@ export default async function CalculatorPagina({ params }: Props) {
   const { slug } = await params;
   const auto = await vindAuto(slug);
 
-  if (!auto) {
+  if (!auto || auto.status === "verkocht") {
     notFound();
   }
 

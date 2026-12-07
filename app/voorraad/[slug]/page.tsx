@@ -3,6 +3,7 @@ import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { leesNummer, maakSlug } from "../../../lib/voertuigSlug";
+import { isVerkochtVerlopen } from "../../../lib/verkocht";
 import VoertuigDetailClient from "./VoertuigDetailClient";
 
 type Props = {
@@ -18,7 +19,7 @@ const vindAuto = cache(async (slug: string) => {
   const { data } = await supabase
     .from("vehicles")
     .select(
-      "id, voertuignummer, brand, model, uitvoering, btw_type, registration, price, km, fuel, co2, body_type, vin, bpm_indicatie, bpm_peildatum, color, transmission, country, photo_urls"
+      "id, voertuignummer, brand, model, uitvoering, btw_type, registration, price, km, fuel, co2, body_type, vin, bpm_indicatie, bpm_peildatum, color, transmission, country, photo_urls, status, verkocht_op"
     )
     .eq("voertuignummer", nummer)
     .maybeSingle();
@@ -79,17 +80,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const auto = await vindAuto(slug);
 
-  if (!auto) {
+  if (!auto || isVerkochtVerlopen(auto.status, auto.verkocht_op)) {
     return { title: "Voertuig niet gevonden | Caronix", robots: { index: false } };
   }
 
-  const title = maakTitel(auto);
+  const verkocht = auto.status === "verkocht";
+  const title = (verkocht ? "Verkocht: " : "") + maakTitel(auto);
   const description = maakOmschrijving(auto);
   const eersteFoto = auto.photo_urls && auto.photo_urls.length > 0 ? auto.photo_urls[0] : null;
 
   return {
     title,
     description,
+    // Verkocht: uit de zoekresultaten laten vallen, maar links op de pagina wel laten volgen.
+    robots: verkocht ? { index: false, follow: true } : undefined,
     alternates: { canonical: `/voorraad/${maakSlug(auto.brand, auto.model, auto.voertuignummer)}` },
     openGraph: {
       title,
@@ -104,7 +108,7 @@ export default async function VoertuigPagina({ params }: Props) {
   const auto = await vindAuto(slug);
 
   // Bestaat de auto niet (meer)? Echte 404, zodat Google de pagina sneller laat vallen.
-  if (!auto) {
+  if (!auto || isVerkochtVerlopen(auto.status, auto.verkocht_op)) {
     notFound();
   }
 
@@ -114,5 +118,27 @@ export default async function VoertuigPagina({ params }: Props) {
     permanentRedirect(`/voorraad/${juisteSlug}`);
   }
 
-  return <VoertuigDetailClient id={String(auto.id)} initialVehicle={auto} />;
+  const verkocht = auto.status === "verkocht";
+
+  // Bij een verkochte auto tonen we maximaal drie beschikbare auto's, bij voorkeur van hetzelfde merk.
+  let vergelijkbaar: { href: string; titel: string; prijs: number | null; foto: string | null }[] = [];
+  if (verkocht) {
+    const { data: andere } = await supabase
+      .from("vehicles")
+      .select("voertuignummer, brand, model, uitvoering, price, photo_urls")
+      .eq("status", "beschikbaar")
+      .order("created_at", { ascending: false })
+      .limit(12);
+    vergelijkbaar = (andere ?? [])
+      .sort((a, b) => Number(b.brand === auto.brand) - Number(a.brand === auto.brand))
+      .slice(0, 3)
+      .map((a) => ({
+        href: `/voorraad/${maakSlug(a.brand, a.model, a.voertuignummer)}`,
+        titel: [a.brand, a.model, a.uitvoering].filter(Boolean).join(" "),
+        prijs: a.price ?? null,
+        foto: a.photo_urls?.[0] ?? null,
+      }));
+  }
+
+  return <VoertuigDetailClient id={String(auto.id)} initialVehicle={auto} verkocht={verkocht} vergelijkbaar={vergelijkbaar} />;
 }

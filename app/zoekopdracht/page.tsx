@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function ZoekopdrachtPagina() {
   // Merken en modellen uit onze eigen voorraad komen er bovenop de standaardlijst bij.
   await connection();
-  const { data } = await supabase.from("vehicles").select("brand, model");
+  const { data } = await supabase.from("vehicles").select("brand, model").eq("status", "beschikbaar");
   const voorraad = (data ?? []).filter((x) => x.brand && x.model);
 
   return (

@@ -109,9 +109,13 @@ function maakBpmDisclaimer(bron: string, peildatum: string | null): string {
 export default function VoertuigDetailClient({
   id,
   initialVehicle,
+  verkocht = false,
+  vergelijkbaar = [],
 }: {
   id: string;
   initialVehicle?: Vehicle | null;
+  verkocht?: boolean;
+  vergelijkbaar?: { href: string; titel: string; prijs: number | null; foto: string | null }[];
 }) {
   const router = useRouter();
 
@@ -638,6 +642,18 @@ export default function VoertuigDetailClient({
               Voertuignummer CX-{vehicle.voertuignummer}
             </div>
 
+            {verkocht && (
+              <div className="rounded-md border p-4 mb-4" style={{ borderColor: "#5A2E2E", backgroundColor: "#140C0C" }}>
+                <div className="text-sm mb-1" style={{ color: "#D98787", fontWeight: 600 }}>
+                  Deze auto is verkocht
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: "#B7BEC7" }}>
+                  Bekijk hieronder vergelijkbare auto&apos;s, of laat ons weten waar je naar op zoek bent via een{" "}
+                  <Link href="/zoekopdracht" className="underline" style={{ color: "#7FA8D9" }}>zoekopdracht</Link>.
+                </p>
+              </div>
+            )}
+
             <div className="flex items-baseline gap-2 mb-6">
               <span className="text-2xl" style={{ color: "#7FA8D9", fontWeight: 700 }}>
                 {vehicle.price ? "€ " + Number(vehicle.price).toLocaleString("nl-NL") : "-"}
@@ -731,6 +747,7 @@ export default function VoertuigDetailClient({
               </div>
             )}
 
+            {!verkocht && (<>
             <p className="text-xs mb-4" style={{ color: "#6E7680" }}>
               Prijs exclusief BPM en importkosten. Koper is zelf verantwoordelijk voor eventuele
               registratie en afdracht bij de RDW/Belastingdienst.
@@ -774,8 +791,33 @@ export default function VoertuigDetailClient({
                 Download als PDF
               </button>
             </div>
+            </>)}
           </div>
         </div>
+
+        {verkocht && vergelijkbaar.length > 0 && (
+          <div className="mt-12">
+            <h2 className="text-lg mb-4" style={{ color: "#F2F3F4", fontFamily: "'Space Grotesk', sans-serif", fontWeight: 600 }}>
+              Vergelijkbare auto&apos;s
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {vergelijkbaar.map((a) => (
+                <Link key={a.href} href={a.href} className="block rounded-md border overflow-hidden" style={{ borderColor: "#2A2E34", backgroundColor: "#0E1013" }}>
+                  {a.foto && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={a.foto} alt={a.titel} loading="lazy" className="w-full object-cover" style={{ aspectRatio: "3 / 2" }} />
+                  )}
+                  <div className="p-3">
+                    <div className="text-sm" style={{ color: "#F2F3F4" }}>{a.titel}</div>
+                    {a.prijs != null && (
+                      <div className="text-sm mt-1" style={{ color: "#7FA8D9" }}>€ {Number(a.prijs).toLocaleString("nl-NL")}</div>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Lightbox */}
