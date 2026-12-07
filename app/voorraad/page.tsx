@@ -6,7 +6,8 @@ import DashboardClient from "./DashboardClient";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { count } = await supabase.from("vehicles").select("*", { count: "exact", head: true });
+  const { count } = await supabase.from("vehicles").select("*", { count: "exact", head: true })
+    .eq("status", "beschikbaar");
 
   const title = "Voorraad | Caronix";
   const description = `Bekijk het actuele aanbod van Caronix${
@@ -25,6 +26,7 @@ export default async function VoorraadPage() {
   const { data } = await supabase
     .from("vehicles")
     .select("*")
+    .eq("status", "beschikbaar")
     .order("created_at", { ascending: false });
 
   return <DashboardClient initialVehicles={data ?? []} />;

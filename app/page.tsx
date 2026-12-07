@@ -17,6 +17,7 @@ export default async function Home() {
   const { data } = await supabase
     .from("vehicles")
     .select("voertuignummer, brand, model, uitvoering, price, km, registration, photo_urls")
+    .eq("status", "beschikbaar")
     .order("created_at", { ascending: false })
     .limit(6);
 

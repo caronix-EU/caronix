@@ -26,6 +26,7 @@ export default function BeschikbareAutos() {
       const { data } = await supabase
         .from("vehicles")
         .select("id, voertuignummer, brand, model, uitvoering, price, btw_type, photo_urls")
+        .eq("status", "beschikbaar")
         .order("created_at", { ascending: false })
         .limit(3);
 

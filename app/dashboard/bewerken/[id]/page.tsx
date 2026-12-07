@@ -242,10 +242,10 @@ export default function BewerkVoertuigPage() {
               <label className={labelClass} style={labelStyle}>Voertuignummer</label>
               <div className={fieldWrap + " flex items-center gap-2"} style={fieldBorder}>
                 <span className="text-sm" style={{ color: "#8A929C" }}>CX-</span>
-                <input required type="number" min={1} value={nummer} onChange={(e) => setNummer(e.target.value)} className="w-full bg-transparent outline-none text-sm" style={inputStyle} />
+                <input readOnly tabIndex={-1} type="number" value={nummer} className="w-full bg-transparent outline-none text-sm" style={{ ...inputStyle, color: "#8A929C", cursor: "not-allowed" }} />
               </div>
               <p className="text-[11px] mt-1" style={{ color: "#5B6570" }}>
-                Staat in de link van deze auto. Let op: verander je het nummer, dan werken links die je al hebt gedeeld niet meer.
+                Het voertuignummer staat vast en kan niet meer worden gewijzigd. Zo blijven links en Google-pagina&apos;s altijd naar dezelfde auto verwijzen.
               </p>
             </div>
             <div>
