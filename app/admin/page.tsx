@@ -190,8 +190,11 @@ export default function AdminPage() {
   return (
     <div style={{ background: C.bg, minHeight: "100vh", color: C.body }}>
       <div className="flex items-center justify-between px-6 md:px-10 py-4 border-b" style={{ borderColor: C.line }}>
-        <span className="text-lg" style={{ color: C.text, fontWeight: 700 }}>CARONIX · Beheer B2B-aanbod</span>
-        <button style={btn()} onClick={async () => { await supabase.auth.signOut(); router.push("/login"); }}>Uitloggen</button>
+        <span className="text-lg" style={{ color: C.text, fontWeight: 700 }}>CARONIX · Beheer</span>
+        <div className="flex items-center gap-2">
+          <Link href="/" style={{ ...btn(), display: "inline-block" }}>Naar website →</Link>
+          <button style={btn()} onClick={async () => { await supabase.auth.signOut(); router.push("/login"); }}>Uitloggen</button>
+        </div>
       </div>
 
       <div className="px-6 md:px-10 py-8 max-w-6xl mx-auto text-sm">
