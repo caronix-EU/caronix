@@ -9,7 +9,7 @@ type Dossier = { id: string; merk: string | null; model: string | null; uitvoeri
 type Doc = { id: string; soort: string; bestandsnaam: string; geupload_op: string };
 
 const C = { bg: "#08090B", card: "#0E1013", line: "#1E2126", text: "#F2F3F4", mute: "#8A929C", body: "#B7BEC7", accent: "#7FA8D9", good: "#30A46C" };
-const SOORTEN: [string, string][] = [["factuur", "Verkoopfactuur"], ["cmr", "CMR"], ["kenteken", "Kopie kentekenpapieren"], ["betaling", "Betaalbevestiging"]];
+const SOORTEN: [string, string][] = [["factuur", "Verkoopfactuur"], ["transport", "Transportfactuur"], ["cmr", "CMR"], ["kenteken", "Kopie kentekenpapieren"], ["betaling", "Betaalbevestiging"], ["diversen", "Overige documenten"]];
 const fmtDate = (iso: string | null) => (iso ? iso.split("T")[0].split("-").reverse().join("-") : "-");
 
 function Detail() {

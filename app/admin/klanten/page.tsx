@@ -11,7 +11,7 @@ type Dossier = { id: string; klant_id: string; vehicle_id: number | null; merk: 
 type Vehicle = { id: number; voertuignummer: number; brand: string | null; model: string | null; uitvoering: string | null; color: string | null; fuel: string | null; km: number | null; registration: string | null; vin: string | null; photo_urls: string[] | null; status: string };
 
 const BUCKET = "dossier-documenten";
-const SOORTEN: [string, string][] = [["factuur", "Verkoopfactuur"], ["cmr", "CMR"], ["kenteken", "Kopie kentekenpapieren"], ["betaling", "Betaalbevestiging"]];
+const SOORTEN: [string, string][] = [["factuur", "Verkoopfactuur"], ["transport", "Transportfactuur"], ["cmr", "CMR"], ["kenteken", "Kopie kentekenpapieren"], ["betaling", "Betaalbevestiging"], ["diversen", "Overige documenten"]];
 const TOEGESTAAN = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const C = { bg: "#08090B", card: "#0E1013", text: "#F2F3F4", mute: "#8A929C", body: "#B7BEC7", line: "#1E2126", accent: "#4C8DF6", bad: "#E5484D", good: "#30A46C" };
 
@@ -111,16 +111,29 @@ export default function KlantenBeheer() {
     setMsg({ ok: true, text: `Dossier aangemaakt voor ${v.brand} ${v.model}. Voeg hieronder de documenten toe.` });
   });
 
-  const upload = (d: Dossier, soort: string, file: File) => run("Uploaden…", async () => {
-    if (!TOEGESTAAN.includes(file.type)) throw new Error("Alleen pdf, jpg, png of webp.");
-    if (file.size > 20 * 1024 * 1024) throw new Error("Bestand is te groot (max 20 MB).");
-    const pad = `${d.id}/${soort}/${Date.now()}-${schoon(file.name)}`;
-    const { error } = await supabase.storage.from(BUCKET).upload(pad, file, { contentType: file.type });
-    if (error) throw new Error(`Uploaden mislukt: ${error.message}`);
-    const { error: e2 } = await supabase.from("dossier_documenten").insert({ dossier_id: d.id, soort, bestandsnaam: file.name, pad, grootte: file.size });
-    if (e2) { await supabase.storage.from(BUCKET).remove([pad]); throw new Error(e2.message); }
+  const upload = (d: Dossier, soort: string, files: File[]) => run("Uploaden…", async () => {
+    let gelukt = 0;
+    const fouten: string[] = [];
+    for (const [i, file] of files.entries()) {
+      setBusy(`Uploaden… (${i + 1} van ${files.length})`);
+      try {
+        if (!TOEGESTAAN.includes(file.type)) throw new Error("alleen pdf, jpg, png of webp");
+        if (file.size > 20 * 1024 * 1024) throw new Error("groter dan 20 MB");
+        const pad = `${d.id}/${soort}/${Date.now()}-${i}-${schoon(file.name)}`;
+        const { error } = await supabase.storage.from(BUCKET).upload(pad, file, { contentType: file.type });
+        if (error) throw new Error(error.message);
+        const { error: e2 } = await supabase.from("dossier_documenten").insert({ dossier_id: d.id, soort, bestandsnaam: file.name, pad, grootte: file.size });
+        if (e2) { await supabase.storage.from(BUCKET).remove([pad]); throw new Error(e2.message); }
+        gelukt++;
+      } catch (e) {
+        fouten.push(`${file.name}: ${e instanceof Error ? e.message : "mislukt"}`);
+      }
+    }
     await laadDossiers(d.klant_id);
-    setMsg({ ok: true, text: `${file.name} toegevoegd.` });
+    setMsg({
+      ok: fouten.length === 0,
+      text: `${gelukt} van ${files.length} bestand(en) toegevoegd.${fouten.length ? ` Mislukt: ${fouten.join("; ")}` : ""}`,
+    });
   });
 
   const delDoc = (d: Dossier, doc: Doc) => {
@@ -220,8 +233,8 @@ export default function KlantenBeheer() {
                           </span>
                         ))}
                       </span>
-                      <input type="file" accept={TOEGESTAAN.join(",")} disabled={!!busy} style={{ fontSize: 12 }}
-                        onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(d, soort, f); e.target.value = ""; }} />
+                      <input type="file" multiple accept={TOEGESTAAN.join(",")} disabled={!!busy} style={{ fontSize: 12 }}
+                        onChange={(e) => { const fs = Array.from(e.target.files ?? []); if (fs.length) upload(d, soort, fs); e.target.value = ""; }} />
                     </div>
                   );
                 })}
