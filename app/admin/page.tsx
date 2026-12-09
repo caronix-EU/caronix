@@ -162,7 +162,7 @@ export default function AdminPage() {
     if (!window.confirm(`${v.brand} ${v.model} definitief verwijderen?\n\nGebruik dit alleen voor foutieve invoer of een testauto. Is de auto verkocht, kies dan liever "Verkocht", dan blijft het nummer bewaard en vangt Google bezoekers netjes op. Dit kan niet ongedaan worden gemaakt.`)) return;
     run("Verwijderen…", async () => {
       const { data: removed, error } = await supabase.from("vehicles").delete().eq("id", v.id).select("id");
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(error.code === "23503" ? "Deze auto hoort bij een klantdossier en kan niet worden verwijderd. Markeer hem als Verkocht." : error.message);
       if (!removed || removed.length === 0) throw new Error("Verwijderen niet toegestaan of de auto bestaat al niet meer.");
       const files = (v.photo_urls ?? []).map((u) => decodeURIComponent(u.split("/vehicle-photos/")[1] ?? "")).filter(Boolean);
       if (files.length) await supabase.storage.from("vehicle-photos").remove(files);
@@ -205,6 +205,7 @@ export default function AdminPage() {
           {([["voorraad", `Eigen voorraad (${vehicles.filter((v) => v.status !== "verkocht").length})`], ["b2b", "B2B-aanbod Denemarken"]] as const).map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)} style={{ ...btn(tab === k), padding: "8px 16px" }}>{label}</button>
           ))}
+          <Link href="/admin/klanten" style={{ ...btn(), padding: "8px 16px", display: "inline-block" }}>Klanten &amp; dossiers</Link>
         </div>
 
         {tab === "voorraad" && (
