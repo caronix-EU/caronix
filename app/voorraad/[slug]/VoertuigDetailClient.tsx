@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import jsPDF from "jspdf";
 import { supabase } from "../../../lib/supabaseClient";
+import { useIsAdmin } from "../../../lib/useIsAdmin";
 import { maakSlug } from "../../../lib/voertuigSlug";
 import { CARONIX_LOGO_BASE64 } from "../../../lib/caronixLogo";
 import type { Session } from "@supabase/supabase-js";
@@ -128,7 +129,7 @@ export default function VoertuigDetailClient({
   const [deleting, setDeleting] = useState(false);
 
   const [session, setSession] = useState<Session | null>(null);
-  const isLoggedIn = !!session;
+  const isLoggedIn = useIsAdmin() && !!session; // beheerknoppen alleen voor de beheerder, niet voor klanten
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {

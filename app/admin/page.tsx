@@ -67,6 +67,11 @@ export default function AdminPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        // Een ingelogde klant hoort hier niet: door naar het eigen dashboard.
+        const { data: admin } = await supabase.rpc("is_caronix_admin");
+        if (admin !== true) { router.replace("/klant"); return; }
+      }
       setSignedIn(!!data.session);
       setReady(true);
       if (!data.session) router.replace("/login?next=/admin");
