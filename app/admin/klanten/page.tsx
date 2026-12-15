@@ -76,6 +76,11 @@ function Velden({ velden, waarde, onChange }: { velden: { k: string; l: string; 
   );
 }
 
+async function accessToken(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? "";
+}
+
 export default function KlantenBeheer() {
   const router = useRouter();
   const [toegang, setToegang] = useState<"laden" | "ja" | "nee">("laden");
@@ -95,6 +100,8 @@ export default function KlantenBeheer() {
   const [bForm, setBForm] = useState<V>(leegDossier());
   const [aflId, setAflId] = useState<string | null>(null);
   const [aForm, setAForm] = useState<V>({});
+  const [logins, setLogins] = useState<{ userId: string; email: string }[]>([]);
+  const [toegangMail, setToegangMail] = useState("");
 
   const run = useCallback(async (label: string, fn: () => Promise<void>) => {
     setBusy(label); setMsg(null);
@@ -155,7 +162,38 @@ export default function KlantenBeheer() {
   }, [router, laadKlanten]);
 
   const klant = klanten.find((k) => k.id === gekozen) ?? null;
-  const kies = (id: string) => run("Laden…", async () => { setGekozen(id); setKModus(null); setBewerkId(null); await laadDossiers(id); });
+  const laadToegang = async (klantId: string) => {
+    const res = await fetch(`/api/admin/klanten/${klantId}/toegang`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+    setLogins(res.ok ? await res.json() : []);
+  };
+  const kies = (id: string) => run("Laden…", async () => {
+    setGekozen(id); setKModus(null); setBewerkId(null);
+    setToegangMail(klanten.find((k) => k.id === id)?.contact_email ?? "");
+    await Promise.all([laadDossiers(id), laadToegang(id)]);
+  });
+
+  const geefToegang = () => run("Toegang geven…", async () => {
+    if (!gekozen) return;
+    const res = await fetch(`/api/admin/klanten/${gekozen}/toegang`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}` }, body: JSON.stringify({ email: toegangMail }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Fout ${res.status}`);
+    await laadToegang(gekozen);
+    setMsg({ ok: true, text: `Toegang gegeven aan ${json.email}. Er is geen e-mail verstuurd; de klant kan inloggen via /klant/inloggen.` });
+  });
+  const trekToegangIn = (t: { userId: string; email: string }) => {
+    if (!gekozen || !window.confirm(`Toegang van ${t.email} intrekken? Deze persoon kan dan niet meer inloggen.`)) return;
+    run("Intrekken…", async () => {
+      const res = await fetch(`/api/admin/klanten/${gekozen}/toegang`, {
+        method: "DELETE", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}` }, body: JSON.stringify({ userId: t.userId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `Fout ${res.status}`);
+      await laadToegang(gekozen);
+      setMsg({ ok: true, text: "Toegang ingetrokken." });
+    });
+  };
 
   // ---------- klant ----------
   const startNieuweKlant = () => { setKForm(LEEG_KLANT); setKModus("nieuw"); };
@@ -185,7 +223,11 @@ export default function KlantenBeheer() {
     run("Verwijderen…", async () => {
       const { error } = await supabase.from("klanten").delete().eq("id", k.id);
       if (error) throw new Error(error.code === "23503" ? "Verwijder eerst alle dossiers van deze klant." : error.message);
-      setGekozen(null); setDossiers([]); await laadKlanten();
+      // De koppeling is nu weg; ruim ook de losse inlog op.
+      for (const t of logins) {
+        await fetch(`/api/admin/klanten/${k.id}/toegang`, { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await accessToken()}` }, body: JSON.stringify({ userId: t.userId }) });
+      }
+      setGekozen(null); setDossiers([]); setLogins([]); await laadKlanten();
     });
   };
 
@@ -400,6 +442,29 @@ export default function KlantenBeheer() {
               <Link href={`/klant?als=${klant.id}`} target="_blank" style={{ ...btn(true), display: "inline-block" }}>Bekijk als klant →</Link>
               <button style={btn()} disabled={!!busy} onClick={() => startWijzigKlant(klant)}>Klant wijzigen</button>
               <button style={btn(false, true)} disabled={!!busy} onClick={() => delKlant(klant)}>Klant verwijderen</button>
+            </div>
+
+            <div className="mb-4 p-4 rounded" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+              <div style={{ color: C.text, fontWeight: 600 }} className="mb-2">Toegang tot het klantdossier</div>
+              {logins.length === 0 ? (
+                <>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <input style={{ ...inp, maxWidth: 320 }} type="email" placeholder="E-mailadres van de klant" value={toegangMail} onChange={(e) => setToegangMail(e.target.value)} />
+                    <button style={btn(true)} disabled={!!busy || !toegangMail.trim()} onClick={geefToegang}>Toegang geven</button>
+                  </div>
+                  <p className="mt-2" style={{ color: C.mute }}>
+                    Daarna kan de klant inloggen met een code per e-mail op <b>caronix.nl/klant/inloggen</b>. Er wordt geen uitnodiging verstuurd; de klant merkt niets tot jij hem de link geeft. Nu: één inlog per bedrijf.
+                  </p>
+                </>
+              ) : (
+                logins.map((t) => (
+                  <div key={t.userId} className="flex flex-wrap items-center gap-3">
+                    <span style={{ color: C.good }}>● {t.email}</span>
+                    <span style={{ color: C.mute }}>kan inloggen op /klant/inloggen</span>
+                    <button style={btn(false, true)} disabled={!!busy} onClick={() => trekToegangIn(t)}>Toegang intrekken</button>
+                  </div>
+                ))
+              )}
             </div>
 
             <div className="mb-6 p-4 rounded" style={{ background: C.card, border: `1px solid ${C.line}` }}>

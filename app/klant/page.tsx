@@ -25,7 +25,7 @@ function Dashboard() {
     (async () => {
       const { data: s } = await supabase.auth.getSession();
       if (!s.session) {
-        router.replace(`/login?next=${encodeURIComponent(pathname + (als ? `?als=${als}` : ""))}`);
+        router.replace(als ? `/login?next=${encodeURIComponent(`${pathname}?als=${als}`)}` : "/klant/inloggen");
         return;
       }
       const { data: admin } = await supabase.rpc("is_caronix_admin");

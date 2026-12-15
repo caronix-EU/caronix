@@ -6,9 +6,11 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { CARROSSERIE_OPTIONS } from "../../../../lib/carrosserie";
 import { MERKEN, modellenVoor } from "../../../../lib/automerken";
 import Combobox from "../../../../lib/Combobox";
+import { useAdminGate } from "../../../../lib/useAdminGate";
 
 export default function BewerkVoertuigPage() {
   const router = useRouter();
+  useAdminGate();
   const params = useParams();
   const id = params?.id as string;
 

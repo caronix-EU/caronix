@@ -27,7 +27,7 @@ function Detail() {
   useEffect(() => {
     (async () => {
       const { data: s } = await supabase.auth.getSession();
-      if (!s.session) { router.replace(`/login?next=${encodeURIComponent(pathname + (als ? `?als=${als}` : ""))}`); return; }
+      if (!s.session) { router.replace(als ? `/login?next=${encodeURIComponent(`${pathname}?als=${als}`)}` : "/klant/inloggen"); return; }
       const [{ data: d }, { data: dd }] = await Promise.all([
         supabase.from("dossiers").select("id, merk, model, uitvoering, kleur, brandstof, km, eerste_registratie, vin, foto_urls, verkocht_op, aflever_naam, aflever_adres, aflever_postcode, aflever_plaats, aflever_land, aflever_contactpersoon, aflever_telefoon, aflever_opmerkingen, aflever_compleet").eq("id", dossierId).maybeSingle(),
         supabase.from("dossier_documenten").select("id, soort, bestandsnaam, geupload_op").eq("dossier_id", dossierId).order("geupload_op"),

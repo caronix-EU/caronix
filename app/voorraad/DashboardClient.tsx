@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../lib/supabaseClient";
+import { useIsAdmin } from "../../lib/useIsAdmin";
 import { maakSlug } from "../../lib/voertuigSlug";
 import type { Session } from "@supabase/supabase-js";
 
@@ -106,7 +107,7 @@ export default function DashboardClient({ initialVehicles }: { initialVehicles: 
 
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const isLoggedIn = !!session;
+  const isLoggedIn = useIsAdmin() && !!session; // beheerknoppen alleen voor de beheerder, niet voor klanten
 
   // Houdt bij welke foto-index (0, 1, 2...) elk voertuig op dit moment toont
   const [photoIndex, setPhotoIndex] = useState<Record<number, number>>({});
