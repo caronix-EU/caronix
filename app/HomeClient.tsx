@@ -17,9 +17,6 @@ const tileBg = [
 
 export default function HomeClient({ children }: { children?: React.ReactNode }) {
   const [lang, setLang] = useState<"NL" | "EN">("NL");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showLogin, setShowLogin] = useState(false);
 
   const t = {
     NL: {
@@ -111,17 +108,13 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
             Contact
           </Link>
 
-          <button
-            onClick={() => setShowLogin((v) => !v)}
+          <Link
+            href="/klant/inloggen"
             className="text-xs px-3 py-1.5 rounded-full border transition-colors"
-            style={{
-              borderColor: showLogin ? "#2E5A94" : "#2A2E34",
-              color: showLogin ? "#F2F3F4" : "#8FA0B8",
-              backgroundColor: showLogin ? "#2E5A94" : "transparent",
-            }}
+            style={{ borderColor: "#2A2E34", color: "#8FA0B8" }}
           >
             {t.loginBtn}
-          </button>
+          </Link>
 
           <div className="flex items-center gap-2 shrink-0">
           <div className="flex rounded-full border overflow-hidden text-xs" style={{ borderColor: "#2A2E34" }}>
@@ -167,79 +160,12 @@ export default function HomeClient({ children }: { children?: React.ReactNode })
               </p>
             </div>
 
-            {!showLogin ? (
-              <div className="text-center text-sm" style={{ color: "#B7BEC7" }}>
-                <h1 className="mb-4 text-sm" style={{ color: "#F2F3F4", fontWeight: 700 }}>
-                  {t.companyHeading}
-                </h1>
-                <p>{t.companyText}</p>
-              </div>
-            ) : (
-              <>
-                <h2 className="text-lg mb-6" style={{ color: "#F2F3F4" }}>
-                  {t.loginTitle}
-                </h2>
-
-                <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
-                  <div>
-                    <label className="block text-sm mb-2" style={{ color: "#8A929C" }}>
-                      {t.email}
-                    </label>
-                    <div className="flex items-center gap-2 border-b pb-2" style={{ borderColor: "#2A2E34" }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B7CA8" strokeWidth={2}>
-                        <rect x="2" y="4" width="20" height="16" rx="2" />
-                        <path d="m2 7 10 6 10-6" />
-                      </svg>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-transparent outline-none text-sm"
-                        style={{ color: "#F2F3F4" }}
-                        placeholder="naam@bedrijf.nl"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm mb-2" style={{ color: "#8A929C" }}>
-                      {t.password}
-                    </label>
-                    <div className="flex items-center gap-2 border-b pb-2" style={{ borderColor: "#2A2E34" }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B7CA8" strokeWidth={2}>
-                        <rect x="3" y="11" width="18" height="10" rx="2" />
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                      </svg>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-transparent outline-none text-sm"
-                        style={{ color: "#F2F3F4" }}
-                        placeholder="********"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full py-3 text-sm transition-colors"
-                    style={{ backgroundColor: "#2E5A94", color: "#F2F3F4" }}
-                    onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#3E6FAE")}
-                    onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "#2E5A94")}
-                  >
-                    {t.submit}
-                  </button>
-                </form>
-
-                <p className="mt-6 text-sm" style={{ color: "#7A828C" }}>
-                  {t.noAccount}{" "}
-                  <a href="#" className="underline" style={{ color: "#F2F3F4" }}>
-                    {t.register}
-                  </a>
-                </p>
-              </>
-            )}
+            <div className="text-center text-sm" style={{ color: "#B7BEC7" }}>
+              <h1 className="mb-4 text-sm" style={{ color: "#F2F3F4", fontWeight: 700 }}>
+                {t.companyHeading}
+              </h1>
+              <p>{t.companyText}</p>
+            </div>
           </div>
         </div>
 
